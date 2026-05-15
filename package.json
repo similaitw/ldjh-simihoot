@@ -1,0 +1,17 @@
+{
+  "name": "ldjh-simihoot",
+  "version": "1.0.0",
+  "description": "SimiHoot classroom realtime quiz system",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node --check server.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  }
+}

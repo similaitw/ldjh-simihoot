@@ -3,98 +3,850 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz Live（類 Kahoot）</title>
+  <title>SimiHoot 即時測驗</title>
   <style>
-    body{font-family:"Microsoft JhengHei",sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
-    .wrap{max-width:1100px;margin:0 auto;padding:20px}
-    .card{background:#1e293b;border-radius:14px;padding:16px;margin-bottom:14px}
-    input,select,button,textarea{padding:10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#e2e8f0}
-    button{cursor:pointer;background:#2563eb;border:0}
-    .row{display:flex;gap:10px;flex-wrap:wrap}
-    .grow{flex:1}
-    .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-    .ans{padding:14px;border-radius:10px;border:2px solid #334155;background:#111827}
-    .host-only,.player-only{display:none}
-    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#334155;font-size:12px}
-    table{width:100%;border-collapse:collapse}
-    th,td{border-bottom:1px solid #334155;padding:8px;text-align:left}
-    .ok{color:#4ade80}.bad{color:#f87171}
-    .qr{max-width:220px;border-radius:8px;background:white;padding:8px}
+    :root {
+      --ink: #172033;
+      --muted: #647084;
+      --line: #dbe4f0;
+      --paper: #fffaf0;
+      --panel: #ffffff;
+      --blue: #2854ff;
+      --cyan: #00a6c8;
+      --green: #19a66a;
+      --yellow: #f4bd2a;
+      --red: #ef3f62;
+      --violet: #7856ff;
+      --shadow: 0 20px 52px rgba(23, 32, 51, .14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background:
+        linear-gradient(135deg, rgba(0, 166, 200, .18), transparent 30%),
+        linear-gradient(225deg, rgba(244, 189, 42, .22), transparent 36%),
+        var(--paper);
+    }
+
+    button, input, textarea { font: inherit; }
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #fff;
+      background: var(--blue);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(40, 84, 255, .18);
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    button.secondary { background: var(--ink); }
+    button.success { background: var(--green); }
+    button.warn { background: #c98300; }
+    button.ghost {
+      color: var(--ink);
+      background: #eef4ff;
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+
+    input, textarea {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea { min-height: 128px; resize: vertical; }
+    label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; font-weight: 900; }
+    small { color: var(--muted); line-height: 1.55; }
+    a { color: var(--blue); word-break: break-all; }
+
+    .shell { max-width: 1240px; margin: 0 auto; padding: 18px; }
+    .shell:before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 16% 22%, rgba(239, 63, 98, .18), transparent 24%),
+        radial-gradient(circle at 84% 14%, rgba(0, 166, 200, .22), transparent 26%),
+        linear-gradient(90deg, rgba(23, 32, 51, .055) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(23, 32, 51, .055) 1px, transparent 1px);
+      background-size: auto, auto, 34px 34px, 34px 34px;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(34px, 6vw, 76px);
+      line-height: .92;
+      letter-spacing: 0;
+      text-transform: uppercase;
+      text-shadow: 4px 4px 0 rgba(244, 189, 42, .95);
+    }
+    .brand p { margin: 10px 0 0; color: var(--muted); font-weight: 800; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: var(--shadow);
+    }
+    .tabs button { background: transparent; color: var(--muted); box-shadow: none; min-width: 94px; }
+    .tabs button.active { color: #fff; background: var(--ink); }
+
+    .grid { display: grid; grid-template-columns: minmax(300px, 390px) 1fr; gap: 16px; align-items: start; }
+    .panel {
+      border: 1px solid rgba(219, 228, 240, .94);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .92);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .command-panel {
+      color: #fff;
+      background: linear-gradient(160deg, #172033 0%, #263f9e 58%, #00a6c8 100%);
+      border: 0;
+    }
+    .command-panel h2,
+    .command-panel small,
+    .command-panel label,
+    .command-panel a { color: #fff; }
+    .command-panel .ghost {
+      color: #172033;
+      background: #fff;
+    }
+    .panel h2, .panel h3 { margin: 0 0 12px; }
+    .stack { display: grid; gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .row > * { flex: 1 1 180px; }
+    .compact > * { flex: 0 0 auto; }
+    .full { grid-column: 1 / -1; }
+    .hidden { display: none !important; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: fit-content;
+      min-height: 30px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: #fff;
+      background: var(--ink);
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .badge.live { background: var(--red); }
+    .badge.ready { background: var(--green); }
+    .badge.wait { background: var(--violet); }
+    .badge input { width: auto; min-height: auto; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .stat {
+      min-height: 82px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+      box-shadow: inset 0 -5px 0 rgba(40, 84, 255, .08);
+    }
+    .stat b { display: block; font-size: 30px; line-height: 1; }
+    .stat span { color: var(--muted); font-size: 12px; font-weight: 900; }
+
+    .stage {
+      min-height: 318px;
+      display: grid;
+      align-content: center;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      padding: clamp(18px, 4vw, 34px);
+      color: #fff;
+      background:
+        linear-gradient(135deg, rgba(120, 86, 255, .36), transparent 42%),
+        linear-gradient(225deg, rgba(239, 63, 98, .22), transparent 45%),
+        #172033;
+      box-shadow: 0 24px 60px rgba(23, 32, 51, .24);
+    }
+    .stage:before {
+      content: "";
+      position: absolute;
+      right: -130px;
+      bottom: -160px;
+      width: 370px;
+      height: 370px;
+      opacity: .22;
+      transform: rotate(8deg);
+      background: repeating-linear-gradient(45deg, var(--yellow) 0 14px, transparent 14px 28px);
+    }
+    .stage > * { position: relative; z-index: 1; }
+    .stage h2 { margin: 0; font-size: clamp(28px, 5vw, 54px); line-height: 1.18; }
+    .meter {
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, .22);
+    }
+    .meter span { display: block; height: 100%; width: 0; background: var(--yellow); transition: width .25s ease; }
+
+    .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .answer {
+      min-height: 92px;
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      align-items: center;
+      gap: 12px;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: left;
+      color: #fff;
+      box-shadow: none;
+    }
+    .answer i {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .22);
+      font-style: normal;
+      font-weight: 900;
+    }
+    .answer:nth-child(1) { background: var(--red); }
+    .answer:nth-child(2) { background: var(--cyan); }
+    .answer:nth-child(3) { background: var(--green); }
+    .answer:nth-child(4) { background: #c98300; }
+    .answer.selected { border-color: #fff; outline: 5px solid rgba(23, 32, 51, .18); }
+
+    .bars, .leaderboard, .players { display: grid; gap: 8px; }
+    .bar {
+      display: grid;
+      grid-template-columns: 44px 1fr 62px;
+      gap: 10px;
+      align-items: center;
+      font-weight: 900;
+    }
+    .bar-track { height: 22px; overflow: hidden; border-radius: 999px; background: #edf2fb; }
+    .bar-fill { height: 100%; width: 0; border-radius: 999px; background: var(--cyan); transition: width .25s ease; }
+    .rank, .player-chip {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+      font-weight: 900;
+    }
+    .rank:first-child { border-color: var(--yellow); box-shadow: inset 4px 0 0 var(--yellow); }
+    .rank small, .player-chip small { display: block; font-weight: 700; }
+
+    .join-card {
+      max-width: 720px;
+      margin: 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+    .toast {
+      min-height: 40px;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #eef4ff;
+      color: var(--ink);
+      font-weight: 900;
+    }
+    .toast.good { color: #087044; background: #e7f8ef; }
+    .toast.bad { color: #b4233f; background: #ffedf1; }
+    .qr {
+      width: 240px;
+      max-width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+    }
+    .room-card {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 8px;
+      background: rgba(255,255,255,.12);
+    }
+    .room-code {
+      width: fit-content;
+      margin: 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      color: #172033;
+      background: var(--yellow);
+      font-size: clamp(42px, 8vw, 72px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+    .notice {
+      border-left: 5px solid var(--yellow);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #172033;
+      background: #fff8dc;
+      font-weight: 800;
+    }
+
+    @media (max-width: 880px) {
+      .topbar, .grid { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .answers { grid-template-columns: 1fr; }
+      .stage { min-height: 230px; }
+    }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>🎯 Quiz Live（手機/平板掃碼互動）</h1>
-  <div class="card">
-    <div class="row">
-      <select id="mode"><option value="host">主持端</option><option value="player">玩家端</option></select>
-      <input id="api" class="grow" placeholder="GAS API URL（需部署）">
-      <input id="room" placeholder="房號，例如 123456">
-      <button onclick="saveConfig()">儲存設定</button>
-    </div>
-    <small>API 需支援：create_room, join_room, import_questions, get_state, start_quiz, submit_answer, next_question。</small>
-  </div>
-
-  <div id="host" class="host-only">
-    <div class="card">
-      <h3>1) 建立房間與 QR Code</h3>
-      <div class="row">
-        <button onclick="createRoom()">建立新房間</button>
-        <span class="badge" id="roomBadge">房號：-</span>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>SimiHoot 即時測驗</h1>
+        <p>老師開房，學生掃 QR Code 進入，現場即時作答、統計、競賽排行榜。</p>
       </div>
-      <div id="qrWrap"></div>
-    </div>
+      <nav class="tabs" aria-label="使用模式">
+        <button id="hostTab" type="button" onclick="setMode('host')">老師端</button>
+        <button id="playerTab" type="button" onclick="setMode('player')">學生端</button>
+      </nav>
+    </header>
 
-    <div class="card">
-      <h3>2) 匯入題庫（JSON 或 CSV）</h3>
-      <input type="file" id="file" accept=".json,.csv" />
-      <button onclick="importBank()">匯入題庫</button>
-      <details><summary>JSON 格式範例</summary><pre>[{"q":"1+1?","options":["1","2","3","4"],"answer":1,"seconds":15}]</pre></details>
-    </div>
+    <section id="hostView" class="grid">
+      <aside class="panel stack command-panel">
+        <h2>開設測驗</h2>
+        <div class="row compact">
+          <button type="button" onclick="createRoom()">建立新房間</button>
+          <button class="ghost" type="button" onclick="copyJoinUrl()">複製連結</button>
+        </div>
+        <div class="row compact">
+          <span id="statusBadge" class="badge wait">尚未開房</span>
+          <label class="badge ready"><input id="competition" type="checkbox" checked onchange="setCompetition()" /> 競賽模式</label>
+        </div>
+        <div id="joinBox" class="stack">
+          <small>按「建立新房間」後，這裡會出現房號、學生加入連結與 QR Code。手機和平板會優先使用區網網址。</small>
+        </div>
+      </aside>
 
-    <div class="card">
-      <h3>3) 控場</h3>
-      <div class="row"><button onclick="startQuiz()">開始測驗</button><button onclick="nextQ()">下一題</button><button onclick="refreshState()">更新狀態</button></div>
-      <div id="hostState"></div>
-    </div>
-  </div>
+      <section class="stack">
+        <div class="panel">
+          <h2>題庫</h2>
+          <div class="row">
+            <input type="file" id="file" accept=".json,.csv" />
+            <button type="button" onclick="importBank()">匯入檔案</button>
+            <button class="ghost" type="button" onclick="loadSample()">載入範例</button>
+          </div>
+          <details>
+            <summary>貼上 JSON 題庫</summary>
+            <textarea id="manualQuestions" spellcheck="false" placeholder='[{"q":"臺灣最高的山是？","options":["玉山","雪山","阿里山","合歡山"],"answer":0,"seconds":20}]'></textarea>
+            <button type="button" onclick="importManual()">套用貼上題庫</button>
+          </details>
+        </div>
 
-  <div id="player" class="player-only">
-    <div class="card">
-      <h3>加入房間</h3>
-      <div class="row">
-        <input id="nickname" placeholder="暱稱" />
-        <button onclick="joinRoom()">加入</button>
+        <div class="stage">
+          <div class="row compact">
+            <span id="questionBadge" class="badge">等待開始</span>
+            <span id="timerBadge" class="badge live">-- 秒</span>
+          </div>
+          <h2 id="hostQuestion">建立房間、匯入題庫，就能開始現場測驗。</h2>
+          <div class="meter"><span id="timeMeter"></span></div>
+        </div>
+
+        <div class="panel">
+          <div class="row compact">
+            <button class="success" type="button" onclick="startQuiz()">開始測驗</button>
+            <button class="warn" type="button" onclick="lockQuestion()">公布統計</button>
+            <button class="secondary" type="button" onclick="nextQuestion()">下一題</button>
+            <button class="ghost" type="button" onclick="resetRoom()">重設分數</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel full">
+        <div class="stat-grid">
+          <div class="stat"><b id="playerCount">0</b><span>已加入學生</span></div>
+          <div class="stat"><b id="answeredCount">0</b><span>本題已作答</span></div>
+          <div class="stat"><b id="accuracyRate">0%</b><span>正答率</span></div>
+          <div class="stat"><b id="questionIndex">0/0</b><span>題目進度</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>即時作答統計</h2>
+        <div id="answerStats" class="bars"></div>
+      </section>
+      <section class="panel">
+        <h2>排行榜</h2>
+        <div id="leaderboard" class="leaderboard"></div>
+      </section>
+      <section class="panel full">
+        <h2>學生名單</h2>
+        <div id="players" class="players"></div>
+      </section>
+    </section>
+
+    <section id="playerView" class="hidden">
+      <div id="joinCard" class="join-card stack">
+        <h2>加入測驗</h2>
+        <div>
+          <label for="playerRoom">房號</label>
+          <input id="playerRoom" inputmode="numeric" placeholder="掃 QR Code 會自動帶入" />
+        </div>
+        <div>
+          <label for="nickname">暱稱</label>
+          <input id="nickname" maxlength="24" placeholder="輸入你的名字" />
+        </div>
+        <button type="button" onclick="joinRoom()">加入測驗</button>
+        <div id="joinMsg" class="toast">等待加入。</div>
       </div>
-      <div id="joinMsg"></div>
-    </div>
-    <div class="card">
-      <h3 id="qText">等待題目...</h3>
-      <div id="timer"></div>
-      <div class="answers" id="answers"></div>
-      <div id="result"></div>
-    </div>
-  </div>
-</div>
-<script>
-let state={}; let token=''; let poller=null;
-const $=id=>document.getElementById(id);
-function saveConfig(){localStorage.quiz_api=$('api').value;localStorage.quiz_room=$('room').value;localStorage.quiz_mode=$('mode').value;renderMode();}
-function loadConfig(){['api','room','mode'].forEach(k=>$(k).value=localStorage['quiz_'+k]||'');if(!$('mode').value)$('mode').value='host';renderMode();}
-function renderMode(){const m=$('mode').value;$('host').style.display=m==='host'?'block':'none';$('player').style.display=m==='player'?'block':'none';}
-$('mode').addEventListener('change',renderMode);
-function api(path,payload){const url=$('api').value.trim();return fetch(url,{method:'POST',body:JSON.stringify({action:path,room:$('room').value.trim(),token,...payload})}).then(r=>r.json());}
-async function createRoom(){const r=await api('create_room',{});$('room').value=r.room;localStorage.quiz_room=r.room;$('roomBadge').textContent='房號：'+r.room;const joinUrl=location.origin+location.pathname+'?mode=player&room='+encodeURIComponent(r.room)+'&api='+encodeURIComponent($('api').value);$('qrWrap').innerHTML=`<p>玩家連結：<a href="${joinUrl}" target="_blank">${joinUrl}</a></p><img class="qr" src="https://quickchart.io/qr?text=${encodeURIComponent(joinUrl)}"/>`;}
-async function importBank(){const f=$('file').files[0];if(!f)return alert('請選檔案');const text=await f.text();let qs=[];if(f.name.endsWith('.json'))qs=JSON.parse(text);else qs=csvToQuestions(text);const r=await api('import_questions',{questions:qs});alert('已匯入 '+r.count+' 題');}
-function csvToQuestions(csv){const lines=csv.trim().split(/\r?\n/).slice(1);return lines.map(l=>{const [q,a,b,c,d,ans,sec]=l.split(',');return {q,options:[a,b,c,d],answer:Number(ans),seconds:Number(sec||15)};});}
-async function startQuiz(){await api('start_quiz',{});refreshState();}
-async function nextQ(){await api('next_question',{});refreshState();}
-async function refreshState(){const r=await api('get_state',{});state=r;renderHost();if($('mode').value==='player')renderPlayer();}
-function renderHost(){if(!state.question){$('hostState').innerHTML='尚未開始';return;}const p=(state.players||[]).map(x=>`<tr><td>${x.name}</td><td>${x.score||0}</td></tr>`).join('');$('hostState').innerHTML=`<h4>第 ${state.index+1} 題 / 共 ${state.total} 題</h4><p>${state.question.q}</p><table><tr><th>玩家</th><th>分數</th></tr>${p}</table>`;}
-async function joinRoom(){const r=await api('join_room',{name:$('nickname').value||'玩家'});token=r.token;$('joinMsg').innerHTML='<span class="ok">加入成功</span>';if(poller)clearInterval(poller);poller=setInterval(refreshState,2000);refreshState();}
-function renderPlayer(){if(!state.question){$('qText').textContent='等待題目...';$('answers').innerHTML='';return;}$('qText').textContent=state.question.q;$('answers').innerHTML=state.question.options.map((o,i)=>`<button class="ans" onclick="answer(${i})">${o}</button>`).join('');$('timer').textContent='剩餘秒數：'+(state.leftSeconds??'-');}
-async function answer(i){const r=await api('submit_answer',{index:i});$('result').innerHTML=r.correct?'<span class="ok">答對！</span>':'<span class="bad">答錯</span>';}
-(function initFromQuery(){const p=new URLSearchParams(location.search);if(p.get('mode')){$('mode').value=p.get('mode');}if(p.get('room'))$('room').value=p.get('room');if(p.get('api'))$('api').value=p.get('api');loadConfig();if($('mode').value==='host')refreshState();})();
-</script>
+
+      <div class="join-card stack" style="margin-top:16px">
+        <div class="row compact">
+          <span id="playerRoomBadge" class="badge">房號：--</span>
+          <span id="playerScoreBadge" class="badge ready">分數：0</span>
+          <span id="playerRankBadge" class="badge">名次：--</span>
+        </div>
+        <div class="stage" style="min-height:210px">
+          <h2 id="playerQuestion">加入後，題目會自動出現在這裡。</h2>
+          <div class="meter"><span id="playerTimeMeter"></span></div>
+        </div>
+        <div id="playerAnswers" class="answers"></div>
+        <div id="playerResult" class="toast">尚未作答。</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const sampleQuestions = [
+      { q: "臺灣最高的山是？", options: ["玉山", "雪山", "阿里山", "合歡山"], answer: 0, seconds: 20 },
+      { q: "下列哪一個是程式設計中的條件判斷？", options: ["if", "loop", "array", "print"], answer: 0, seconds: 25 },
+      { q: "SimiHoot 最適合用來做什麼？", options: ["即時互動測驗", "期末成績單", "校務公文", "檔案備份"], answer: 0, seconds: 15 }
+    ];
+
+    let mode = "host";
+    let state = {};
+    let room = "";
+    let hostToken = localStorage.simihoot_host_token || "";
+    let playerToken = localStorage.simihoot_player_token || "";
+    let events = null;
+    let pollTimer = null;
+    let appConfig = { lanUrls: [], realtime: "sse" };
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      localStorage.simihoot_mode = mode;
+      $("hostView").classList.toggle("hidden", mode !== "host");
+      $("playerView").classList.toggle("hidden", mode !== "player");
+      $("hostTab").classList.toggle("active", mode === "host");
+      $("playerTab").classList.toggle("active", mode === "player");
+      if (mode === "player" && room) $("playerRoom").value = room;
+      connectEvents();
+    }
+
+    async function api(action, payload = {}) {
+      const hostOnlyActions = ["import-questions", "set-competition", "start", "lock", "next", "reset-room"];
+      if (hostOnlyActions.includes(action) && (!room || !hostToken)) {
+        throw new Error("請先按「建立新房間」。");
+      }
+      if (action === "join-room" && !room) {
+        throw new Error("請輸入房號，或重新掃描老師畫面上的 QR Code。");
+      }
+      const res = await fetch("/api/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room, token: currentToken(), ...payload })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "操作失敗");
+      if (data.state) updateState(data.state);
+      return data;
+    }
+
+    function currentToken() {
+      return mode === "host" ? hostToken : playerToken;
+    }
+
+    async function createRoom() {
+      try {
+        const data = await api("create-room", { competition: $("competition").checked });
+        room = data.room;
+        hostToken = data.hostToken;
+        localStorage.simihoot_room = room;
+        localStorage.simihoot_host_token = hostToken;
+        $("playerRoom").value = room;
+        updateState(data.state);
+        connectEvents();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function importBank() {
+      const file = $("file").files[0];
+      if (!file) return alert("請先選擇 JSON 或 CSV 題庫檔案。");
+      const text = await file.text();
+      const questions = file.name.toLowerCase().endsWith(".csv") ? csvToQuestions(text) : JSON.parse(text);
+      await sendQuestions(questions);
+    }
+
+    async function importManual() {
+      const text = $("manualQuestions").value.trim();
+      if (!text) return alert("請貼上 JSON 題庫。");
+      await sendQuestions(JSON.parse(text));
+    }
+
+    async function loadSample() {
+      $("manualQuestions").value = JSON.stringify(sampleQuestions, null, 2);
+      await sendQuestions(sampleQuestions);
+    }
+
+    async function sendQuestions(questions) {
+      try {
+        const data = await api("import-questions", { questions: normalizeQuestions(questions) });
+        alert("已匯入 " + data.count + " 題。");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function setCompetition() {
+      try { await api("set-competition", { competition: $("competition").checked }); }
+      catch (err) { alert(err.message); }
+    }
+
+    async function startQuiz() { await safeAction("start"); }
+    async function lockQuestion() { await safeAction("lock"); }
+    async function nextQuestion() { await safeAction("next"); }
+    async function resetRoom() { await safeAction("reset-room"); }
+
+    async function safeAction(action) {
+      try { await api(action); }
+      catch (err) { alert(err.message); }
+    }
+
+    async function joinRoom() {
+      try {
+        room = $("playerRoom").value.trim();
+        const data = await api("join-room", { name: $("nickname").value.trim() || "學生" });
+        playerToken = data.token;
+        localStorage.simihoot_room = room;
+        localStorage.simihoot_player_token = playerToken;
+        $("joinCard").classList.add("hidden");
+        $("joinMsg").className = "toast good";
+        $("joinMsg").textContent = "加入成功，等待老師開始。";
+        connectEvents();
+      } catch (err) {
+        $("joinMsg").className = "toast bad";
+        $("joinMsg").textContent = err.message;
+      }
+    }
+
+    async function submitAnswer(index) {
+      try {
+        const data = await api("answer", { index });
+        $("playerResult").className = data.correct ? "toast good" : "toast bad";
+        $("playerResult").textContent = data.correct ? "答對了！+" + (data.gain || 0) + " 分" : "已送出，這題沒有得分。";
+      } catch (err) {
+        $("playerResult").className = "toast bad";
+        $("playerResult").textContent = err.message;
+      }
+    }
+
+    function connectEvents() {
+      if (events) events.close();
+      if (pollTimer) clearInterval(pollTimer);
+      events = null;
+      pollTimer = null;
+      if (!room) return;
+      if (mode === "host" && !hostToken) return;
+      if (mode === "player" && !playerToken) return;
+      const token = encodeURIComponent(currentToken() || "");
+      if (appConfig.realtime === "polling") {
+        startPolling(token);
+        return;
+      }
+      events = new EventSource(`/api/events?room=${encodeURIComponent(room)}&token=${token}`);
+      events.addEventListener("state", event => updateState(JSON.parse(event.data)));
+      events.onerror = () => {
+        if (events) events.close();
+        events = null;
+        startPolling(token);
+        if (mode === "host") {
+          $("statusBadge").textContent = "切換同步中";
+          $("statusBadge").className = "badge live";
+        }
+      };
+    }
+
+    function startPolling(token) {
+      const loadState = async () => {
+        try {
+          const res = await fetch(`/api/state?room=${encodeURIComponent(room)}&token=${token}`);
+          const data = await res.json();
+          if (data.ok) updateState(data.state);
+        } catch (err) {
+          if (mode === "host") {
+            $("statusBadge").textContent = "同步暫停";
+            $("statusBadge").className = "badge live";
+          }
+        }
+      };
+      loadState();
+      pollTimer = setInterval(loadState, 1500);
+    }
+
+    function updateState(nextState) {
+      state = nextState || {};
+      room = state.room || room;
+      $("competition").checked = state.competition !== false;
+      if (mode === "host") renderHost();
+      else renderPlayer();
+    }
+
+    function renderHost() {
+      renderJoinBox();
+      const players = state.players || [];
+      const question = state.question;
+      $("statusBadge").textContent = translateStatus(state.status);
+      $("statusBadge").className = "badge " + (state.status === "playing" ? "live" : "ready");
+      $("playerCount").textContent = players.length;
+      $("answeredCount").textContent = players.filter(player => player.answered).length;
+      $("accuracyRate").textContent = accuracyText();
+      $("questionIndex").textContent = `${Math.max(0, (state.index || 0) + 1)}/${state.total || 0}`;
+      $("questionBadge").textContent = question ? `第 ${(state.index || 0) + 1} 題 / 共 ${state.total} 題` : "等待開始";
+      $("timerBadge").textContent = question ? `${state.leftSeconds ?? "--"} 秒` : "-- 秒";
+      $("hostQuestion").textContent = question ? question.q : "建立房間、匯入題庫，就能開始現場測驗。";
+      renderMeter("timeMeter", question);
+      renderStats();
+      renderLeaderboard();
+      renderPlayers();
+    }
+
+    function renderJoinBox() {
+      if (!room) return;
+      const joinOrigin = getJoinOrigin();
+      const joinUrl = `${joinOrigin}${location.pathname}?mode=player&room=${encodeURIComponent(room)}`;
+      const localWarning = isLocalhost(location.hostname) && appConfig.lanUrls.length
+        ? `<div class="notice">手機和平板請掃這個 QR Code，系統已改用區網網址：${escapeHtml(joinOrigin)}</div>`
+        : "";
+      $("joinBox").innerHTML = `
+        <div class="room-card">
+          <label>房號</label>
+          <h2 class="room-code">${escapeHtml(room)}</h2>
+          ${localWarning}
+        </div>
+        <div><label>學生加入連結</label><a id="joinUrl" href="${joinUrl}" target="_blank" rel="noopener">${joinUrl}</a></div>
+        <img class="qr" alt="學生加入 QR Code" src="/api/qr?text=${encodeURIComponent(joinUrl)}" />
+      `;
+    }
+
+    function getJoinOrigin() {
+      if (isLocalhost(location.hostname) && appConfig.lanUrls.length) {
+        const preferred = appConfig.lanUrls.find(url => !url.includes("172.")) || appConfig.lanUrls[0];
+        return preferred;
+      }
+      return location.origin;
+    }
+
+    function isLocalhost(hostname) {
+      return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+    }
+
+    function renderStats() {
+      const stats = state.stats || [];
+      const total = stats.reduce((sum, item) => sum + Number(item.count || 0), 0);
+      $("answerStats").innerHTML = stats.length ? stats.map((item, index) => {
+        const pct = total ? Math.round(item.count / total * 100) : 0;
+        const mark = item.correct ? " 正解" : "";
+        return `<div class="bar"><span>${optionLabel(index)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div><span>${item.count} 人${mark}</span></div>`;
+      }).join("") : "<small>尚無作答資料。</small>";
+    }
+
+    function renderLeaderboard() {
+      const ranked = state.players || [];
+      $("leaderboard").innerHTML = ranked.length ? ranked.slice(0, 10).map((player, index) => `
+        <div class="rank"><b>${index + 1}</b><span>${escapeHtml(player.name)}<small>${player.answered ? "本題已作答" : "等待作答"}</small></span><b>${player.score || 0}</b></div>
+      `).join("") : "<small>學生加入後會顯示排行榜。</small>";
+    }
+
+    function renderPlayers() {
+      $("players").innerHTML = (state.players || []).length ? state.players.map(player => `
+        <div class="player-chip"><b>${player.answered ? "OK" : "..."}</b><span>${escapeHtml(player.name)}<small>${player.answered ? "已送出答案" : "尚未作答"}</small></span><b>${player.score || 0}</b></div>
+      `).join("") : "<small>尚未有學生加入。</small>";
+    }
+
+    function renderPlayer() {
+      const question = state.question;
+      const me = state.me || {};
+      const joined = Boolean(me.name);
+      $("joinCard").classList.toggle("hidden", joined);
+      $("playerRoomBadge").textContent = "房號：" + (state.room || room || "--");
+      $("playerScoreBadge").textContent = "分數：" + (me.score || 0);
+      $("playerRankBadge").textContent = "名次：" + rankOfMe(me);
+      if (!joined) {
+        $("playerQuestion").textContent = "輸入暱稱加入後，題目會出現在這裡。";
+        $("playerAnswers").innerHTML = "";
+        renderMeter("playerTimeMeter", null);
+        return;
+      }
+      $("playerQuestion").textContent = question ? question.q : "等待老師開始下一題。";
+      renderMeter("playerTimeMeter", question);
+      if (!question) {
+        $("playerAnswers").innerHTML = "";
+        return;
+      }
+      const answeredIndex = state.myAnswer ? Number(state.myAnswer.index) : null;
+      $("playerAnswers").innerHTML = question.options.map((option, index) => `
+        <button class="answer ${answeredIndex === index ? "selected" : ""}" type="button" onclick="submitAnswer(${index})" ${state.myAnswer ? "disabled" : ""}>
+          <i>${optionLabel(index)}</i><span>${escapeHtml(option)}</span>
+        </button>
+      `).join("");
+    }
+
+    function renderMeter(id, question) {
+      const total = Number(question?.seconds || 0);
+      const left = Number(state.leftSeconds || 0);
+      $(id).style.width = (total ? Math.max(0, Math.min(100, left / total * 100)) : 0) + "%";
+    }
+
+    function normalizeQuestions(questions) {
+      if (!Array.isArray(questions)) throw new Error("題庫必須是陣列。");
+      return questions.map((item, index) => {
+        const options = item.options || [item.a, item.b, item.c, item.d].filter(Boolean);
+        const answer = Number(item.answer ?? item.ans);
+        if (!item.q || options.length < 2) throw new Error("第 " + (index + 1) + " 題格式不完整。");
+        return { q: String(item.q), options: options.map(String), answer, seconds: Number(item.seconds || item.sec || 20) };
+      });
+    }
+
+    function csvToQuestions(csv) {
+      return csv.trim().split(/\r?\n/).slice(1).map(line => {
+        const cells = parseCsvLine(line);
+        return { q: cells[0], options: cells.slice(1, 5), answer: Number(cells[5]), seconds: Number(cells[6] || 20) };
+      });
+    }
+
+    function parseCsvLine(line) {
+      const cells = [];
+      let current = "";
+      let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"' && line[i + 1] === '"') { current += '"'; i++; }
+        else if (char === '"') quoted = !quoted;
+        else if (char === "," && !quoted) { cells.push(current); current = ""; }
+        else current += char;
+      }
+      cells.push(current);
+      return cells;
+    }
+
+    function accuracyText() {
+      const stats = state.stats || [];
+      const total = stats.reduce((sum, item) => sum + Number(item.count || 0), 0);
+      const correct = stats.filter(item => item.correct).reduce((sum, item) => sum + Number(item.count || 0), 0);
+      return total ? Math.round(correct / total * 100) + "%" : "0%";
+    }
+
+    function rankOfMe(me) {
+      if (!me || !me.name) return "--";
+      const index = (state.players || []).findIndex(player => player.name === me.name && Number(player.score || 0) === Number(me.score || 0));
+      return index >= 0 ? String(index + 1) : "--";
+    }
+
+    function optionLabel(index) {
+      return ["A", "B", "C", "D", "E", "F"][index] || String(index + 1);
+    }
+
+    function translateStatus(status) {
+      return { waiting: "等待加入", ready: "題庫就緒", playing: "作答中", locked: "公布統計", finished: "測驗結束" }[status] || "尚未開房";
+    }
+
+    async function copyJoinUrl() {
+      const link = $("joinUrl");
+      if (!link) return alert("請先建立房間。");
+      try {
+        await navigator.clipboard.writeText(link.href);
+        alert("已複製學生加入連結。");
+      } catch (err) {
+        prompt("請複製學生加入連結：", link.href);
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
+    }
+
+    async function init() {
+      const query = new URLSearchParams(location.search);
+      try {
+        const config = await fetch("/api/config").then(res => res.json());
+        if (config.ok) appConfig = config;
+      } catch (err) {
+        appConfig = { lanUrls: [], realtime: "sse" };
+      }
+      if (query.get("room")) {
+        room = query.get("room");
+        if (room !== localStorage.simihoot_room) {
+          playerToken = "";
+          localStorage.removeItem("simihoot_player_token");
+        }
+      } else if (localStorage.simihoot_room && hostToken) {
+        room = localStorage.simihoot_room;
+        const resumable = await tryResumeRoom();
+        if (!resumable) {
+          room = "";
+          hostToken = "";
+          localStorage.removeItem("simihoot_room");
+          localStorage.removeItem("simihoot_host_token");
+        }
+      }
+      $("playerRoom").value = room;
+      const initialMode = query.get("mode") || localStorage.simihoot_mode || (query.get("room") ? "player" : "host");
+      setMode(initialMode === "player" ? "player" : "host");
+    }
+
+    async function tryResumeRoom() {
+      try {
+        const res = await fetch(`/api/state?room=${encodeURIComponent(room)}&token=${encodeURIComponent(hostToken)}`);
+        const data = await res.json();
+        if (!data.ok) return false;
+        updateState(data.state);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    init();
+  </script>
 </body>
 </html>
