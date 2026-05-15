@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Live（類 Kahoot）</title>
+  <style>
+    body{font-family:"Microsoft JhengHei",sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    .card{background:#1e293b;border-radius:14px;padding:16px;margin-bottom:14px}
+    input,select,button,textarea{padding:10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#e2e8f0}
+    button{cursor:pointer;background:#2563eb;border:0}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .grow{flex:1}
+    .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .ans{padding:14px;border-radius:10px;border:2px solid #334155;background:#111827}
+    .host-only,.player-only{display:none}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#334155;font-size:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid #334155;padding:8px;text-align:left}
+    .ok{color:#4ade80}.bad{color:#f87171}
+    .qr{max-width:220px;border-radius:8px;background:white;padding:8px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 Quiz Live（手機/平板掃碼互動）</h1>
+  <div class="card">
+    <div class="row">
+      <select id="mode"><option value="host">主持端</option><option value="player">玩家端</option></select>
+      <input id="api" class="grow" placeholder="GAS API URL（需部署）">
+      <input id="room" placeholder="房號，例如 123456">
+      <button onclick="saveConfig()">儲存設定</button>
+    </div>
+    <small>API 需支援：create_room, join_room, import_questions, get_state, start_quiz, submit_answer, next_question。</small>
+  </div>
+
+  <div id="host" class="host-only">
+    <div class="card">
+      <h3>1) 建立房間與 QR Code</h3>
+      <div class="row">
+        <button onclick="createRoom()">建立新房間</button>
+        <span class="badge" id="roomBadge">房號：-</span>
+      </div>
+      <div id="qrWrap"></div>
+    </div>
+
+    <div class="card">
+      <h3>2) 匯入題庫（JSON 或 CSV）</h3>
+      <input type="file" id="file" accept=".json,.csv" />
+      <button onclick="importBank()">匯入題庫</button>
+      <details><summary>JSON 格式範例</summary><pre>[{"q":"1+1?","options":["1","2","3","4"],"answer":1,"seconds":15}]</pre></details>
+    </div>
+
+    <div class="card">
+      <h3>3) 控場</h3>
+      <div class="row"><button onclick="startQuiz()">開始測驗</button><button onclick="nextQ()">下一題</button><button onclick="refreshState()">更新狀態</button></div>
+      <div id="hostState"></div>
+    </div>
+  </div>
+
+  <div id="player" class="player-only">
+    <div class="card">
+      <h3>加入房間</h3>
+      <div class="row">
+        <input id="nickname" placeholder="暱稱" />
+        <button onclick="joinRoom()">加入</button>
+      </div>
+      <div id="joinMsg"></div>
+    </div>
+    <div class="card">
+      <h3 id="qText">等待題目...</h3>
+      <div id="timer"></div>
+      <div class="answers" id="answers"></div>
+      <div id="result"></div>
+    </div>
+  </div>
+</div>
+<script>
+let state={}; let token=''; let poller=null;
+const $=id=>document.getElementById(id);
+function saveConfig(){localStorage.quiz_api=$('api').value;localStorage.quiz_room=$('room').value;localStorage.quiz_mode=$('mode').value;renderMode();}
+function loadConfig(){['api','room','mode'].forEach(k=>$(k).value=localStorage['quiz_'+k]||'');if(!$('mode').value)$('mode').value='host';renderMode();}
+function renderMode(){const m=$('mode').value;$('host').style.display=m==='host'?'block':'none';$('player').style.display=m==='player'?'block':'none';}
+$('mode').addEventListener('change',renderMode);
+function api(path,payload){const url=$('api').value.trim();return fetch(url,{method:'POST',body:JSON.stringify({action:path,room:$('room').value.trim(),token,...payload})}).then(r=>r.json());}
+async function createRoom(){const r=await api('create_room',{});$('room').value=r.room;localStorage.quiz_room=r.room;$('roomBadge').textContent='房號：'+r.room;const joinUrl=location.origin+location.pathname+'?mode=player&room='+encodeURIComponent(r.room)+'&api='+encodeURIComponent($('api').value);$('qrWrap').innerHTML=`<p>玩家連結：<a href="${joinUrl}" target="_blank">${joinUrl}</a></p><img class="qr" src="https://quickchart.io/qr?text=${encodeURIComponent(joinUrl)}"/>`;}
+async function importBank(){const f=$('file').files[0];if(!f)return alert('請選檔案');const text=await f.text();let qs=[];if(f.name.endsWith('.json'))qs=JSON.parse(text);else qs=csvToQuestions(text);const r=await api('import_questions',{questions:qs});alert('已匯入 '+r.count+' 題');}
+function csvToQuestions(csv){const lines=csv.trim().split(/\r?\n/).slice(1);return lines.map(l=>{const [q,a,b,c,d,ans,sec]=l.split(',');return {q,options:[a,b,c,d],answer:Number(ans),seconds:Number(sec||15)};});}
+async function startQuiz(){await api('start_quiz',{});refreshState();}
+async function nextQ(){await api('next_question',{});refreshState();}
+async function refreshState(){const r=await api('get_state',{});state=r;renderHost();if($('mode').value==='player')renderPlayer();}
+function renderHost(){if(!state.question){$('hostState').innerHTML='尚未開始';return;}const p=(state.players||[]).map(x=>`<tr><td>${x.name}</td><td>${x.score||0}</td></tr>`).join('');$('hostState').innerHTML=`<h4>第 ${state.index+1} 題 / 共 ${state.total} 題</h4><p>${state.question.q}</p><table><tr><th>玩家</th><th>分數</th></tr>${p}</table>`;}
+async function joinRoom(){const r=await api('join_room',{name:$('nickname').value||'玩家'});token=r.token;$('joinMsg').innerHTML='<span class="ok">加入成功</span>';if(poller)clearInterval(poller);poller=setInterval(refreshState,2000);refreshState();}
+function renderPlayer(){if(!state.question){$('qText').textContent='等待題目...';$('answers').innerHTML='';return;}$('qText').textContent=state.question.q;$('answers').innerHTML=state.question.options.map((o,i)=>`<button class="ans" onclick="answer(${i})">${o}</button>`).join('');$('timer').textContent='剩餘秒數：'+(state.leftSeconds??'-');}
+async function answer(i){const r=await api('submit_answer',{index:i});$('result').innerHTML=r.correct?'<span class="ok">答對！</span>':'<span class="bad">答錯</span>';}
+(function initFromQuery(){const p=new URLSearchParams(location.search);if(p.get('mode')){$('mode').value=p.get('mode');}if(p.get('room'))$('room').value=p.get('room');if(p.get('api'))$('api').value=p.get('api');loadConfig();if($('mode').value==='host')refreshState();})();
+</script>
+</body>
+</html>
